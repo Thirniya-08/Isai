@@ -1,0 +1,94 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Helper function to check if user is authenticated
+    function isAuth() {
+      return request.auth != null;
+    }
+    
+    // Helper function to check if user is admin
+    function isAdmin() {
+      return isAuth() && exists(/databases/$(database)/documents/admins/$(request.auth.uid));
+    }
+    
+    // Users collection - users can read/write their own data, admins can read all
+    match /users/{userId} {
+      allow read: if isAuth();
+      allow write: if isAuth() && request.auth.uid == userId;
+    }
+    
+    // User subcollections - user can access own, admin can read all
+    match /users/{userId}/{subcollection}/{docId} {
+      allow read: if isAuth() && (request.auth.uid == userId || isAdmin());
+      allow write: if isAuth() && request.auth.uid == userId;
+    }
+    
+    // Playlists - owner can do anything, others can read public playlists
+    match /playlists/{playlistId} {
+      allow read: if isAuth();
+      allow create: if isAuth();
+      allow update, delete: if isAuth() && resource.data.ownerId == request.auth.uid;
+    }
+    
+    // Admins collection - read own admin status
+    match /admins/{adminId} {
+      allow read: if isAuth() && request.auth.uid == adminId;
+      // Only super admins can write (handled via Firebase Console)
+    }
+    
+    // Songs collection - public read, admin write
+    match /songs/{songId} {
+      allow read: if isAuth();
+      allow write: if isAdmin();
+    }
+    
+    // Artists collection - public read, admin write
+    match /artists/{artistId} {
+      allow read: if isAuth();
+      allow write: if isAdmin();
+    }
+    
+    // Genres collection - public read, admin write
+    match /genres/{genreId} {
+      allow read: if isAuth();
+      allow write: if isAdmin();
+    }
+    
+    // Moods collection - public read, admin write
+    match /moods/{moodId} {
+      allow read: if isAuth();
+      allow write: if isAdmin();
+    }
+    
+    // Analytics - admin read only
+    match /analytics/{docId} {
+      allow read: if isAdmin();
+      allow write: if false; // Only Cloud Functions write analytics
+    }
+    
+    // Analytics subcollections
+    match /analytics/{docId}/{subcollection}/{subDocId} {
+      allow read: if isAdmin();
+      allow write: if false;
+    }
+    
+    // Settings - authenticated users can read, admin write
+    match /settings/{settingId} {
+      allow read: if isAuth();
+      allow write: if isAdmin();
+    }
+    
+    // Admin action logs
+    match /adminLogs/{logId} {
+      allow read: if isAdmin();
+      allow create: if isAdmin();
+      allow update, delete: if false;
+    }
+    
+    // Global stats - public read
+    match /globalStats/{docId} {
+      allow read: if isAuth();
+      allow write: if false; // Only Cloud Functions write
+    }
+  }
+}

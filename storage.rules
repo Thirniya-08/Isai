@@ -1,0 +1,43 @@
+rules_version = '2';
+service firebase.storage {
+  match /b/{bucket}/o {
+    // Helper function to check if user is an admin
+    function isAdmin() {
+      return request.auth != null && 
+        firestore.exists(/databases/(default)/documents/admins/$(request.auth.uid));
+    }
+    
+    // Songs audio files
+    match /songs/audio/{fileName} {
+      // Anyone authenticated can read audio files
+      allow read: if request.auth != null;
+      // Only admins can upload/delete
+      allow write: if isAdmin();
+    }
+    
+    // Songs artwork
+    match /songs/artwork/{fileName} {
+      allow read: if request.auth != null;
+      allow write: if isAdmin();
+    }
+    
+    // Artist images
+    match /artists/{fileName} {
+      allow read: if request.auth != null;
+      allow write: if isAdmin();
+    }
+    
+    // User profile images (users can upload their own)
+    match /users/{userId}/{fileName} {
+      allow read: if request.auth != null;
+      allow write: if request.auth != null && request.auth.uid == userId;
+    }
+    
+    // Playlist cover images (owners can upload)
+    match /playlists/{playlistId}/{fileName} {
+      allow read: if request.auth != null;
+      // In production, check if user owns the playlist
+      allow write: if request.auth != null;
+    }
+  }
+}
